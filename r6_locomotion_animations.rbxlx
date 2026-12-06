@@ -1,0 +1,250 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<External>null</External>
+	<External>nil</External>
+	<Item class="Workspace" referent="RBX0">
+		<Properties>
+			<string name="Name">Workspace</string>
+		</Properties>
+		<Item class="Part" referent="RBX1">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<CoordinateFrame name="CFrame">
+					<X>0</X>
+					<Y>-10</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<Color3uint8 name="Color3uint8">4284703587</Color3uint8>
+				<string name="Name">Baseplate</string>
+				<Vector3 name="size">
+					<X>512</X>
+					<Y>20</Y>
+					<Z>512</Z>
+				</Vector3>
+			</Properties>
+		</Item>
+		<Item class="SpawnLocation" referent="RBX2">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<CoordinateFrame name="CFrame">
+					<X>0</X>
+					<Y>0.5</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<string name="Name">SpawnLocation</string>
+				<Vector3 name="size">
+					<X>12</X>
+					<Y>1</Y>
+					<Z>12</Z>
+				</Vector3>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterPlayer" referent="RBX3">
+		<Properties>
+			<string name="Name">StarterPlayer</string>
+		</Properties>
+		<Item class="StarterCharacterScripts" referent="RBX4">
+			<Properties>
+				<string name="Name">StarterCharacterScripts</string>
+			</Properties>
+			<Item class="LocalScript" referent="RBX5">
+				<Properties>
+					<string name="Name">R6LocomotionAnimations</string>
+					<ProtectedString name="Source"><![CDATA[-- R6 Locomotion Animator (Idle, Walk, Run, Climb, Swim)
+-- Automatically hooks into Humanoid states and speed for R6 rigs
+
+local RunService = game:GetService("RunService")
+
+local character = script.Parent
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local torso = character:WaitForChild("Torso")
+
+-- Disable default Animate script if present so joints don't fight
+local defaultAnimate = character:FindFirstChild("Animate")
+if defaultAnimate then
+	defaultAnimate.Disabled = true
+end
+
+local joints = {
+	RootJoint = rootPart:WaitForChild("RootJoint"),
+	Neck = torso:WaitForChild("Neck"),
+	RightShoulder = torso:WaitForChild("Right Shoulder"),
+	LeftShoulder = torso:WaitForChild("Left Shoulder"),
+	RightHip = torso:WaitForChild("Right Hip"),
+	LeftHip = torso:WaitForChild("Left Hip"),
+}
+
+local baseC0 = {}
+for name, motor in pairs(joints) do
+	baseC0[name] = motor.C0
+end
+
+local currentOffsets = {}
+for name in pairs(joints) do
+	currentOffsets[name] = CFrame.new()
+end
+
+local function lerpCF(a, b, alpha)
+	return a:Lerp(b, math.clamp(alpha, 0, 1))
+end
+
+local state = "Idle"
+local speed = 0
+local phase = 0
+
+humanoid.Running:Connect(function(spd)
+	speed = spd
+	if spd > 18 then
+		state = "Run"
+	elseif spd > 0.5 then
+		state = "Walk"
+	else
+		state = "Idle"
+	end
+end)
+
+humanoid.Climbing:Connect(function(spd)
+	speed = spd
+	state = "Climb"
+end)
+
+humanoid.Swimming:Connect(function(spd)
+	speed = spd
+	state = "Swim"
+end)
+
+humanoid.FreeFalling:Connect(function()
+	state = "Fall"
+end)
+
+humanoid.Jumping:Connect(function()
+	state = "Jump"
+end)
+
+humanoid.StateChanged:Connect(function(_, newState)
+	if newState == Enum.HumanoidStateType.Landed then
+		state = speed > 0.5 and (speed > 18 and "Run" or "Walk") or "Idle"
+	end
+end)
+
+RunService.RenderStepped:Connect(function(dt)
+	local target = {
+		RootJoint = CFrame.new(),
+		Neck = CFrame.new(),
+		RightShoulder = CFrame.new(),
+		LeftShoulder = CFrame.new(),
+		RightHip = CFrame.new(),
+		LeftHip = CFrame.new(),
+	}
+
+	local blendSpeed = 12
+
+	if state == "Idle" then
+		phase = phase + dt * 2.2
+		local breath = math.sin(phase)
+		target.RootJoint = CFrame.new(0, 0, breath * 0.04) * CFrame.Angles(math.rad(breath * 1.5), 0, 0)
+		target.Neck = CFrame.Angles(math.rad(-breath * 2), 0, 0)
+		target.RightShoulder = CFrame.Angles(0, 0, math.rad(4 + breath * 2))
+		target.LeftShoulder = CFrame.Angles(0, 0, math.rad(-4 - breath * 2))
+
+	elseif state == "Walk" then
+		local freq = math.clamp(speed / 16, 0.4, 1.3) * 8.5
+		phase = phase + dt * freq
+		local s = math.sin(phase)
+		local c = math.cos(phase)
+
+		target.RootJoint = CFrame.new(0, 0, math.abs(c) * 0.08) * CFrame.Angles(math.rad(3), 0, math.rad(s * 4))
+		target.Neck = CFrame.Angles(math.rad(-3), 0, math.rad(-s * 3))
+		target.RightShoulder = CFrame.Angles(0, 0, math.rad(-s * 32))
+		target.LeftShoulder = CFrame.Angles(0, 0, math.rad(-s * 32))
+		target.RightHip = CFrame.Angles(0, 0, math.rad(s * 38))
+		target.LeftHip = CFrame.Angles(0, 0, math.rad(s * 38))
+
+	elseif state == "Run" then
+		local freq = math.clamp(speed / 24, 0.8, 1.6) * 13.5
+		phase = phase + dt * freq
+		local s = math.sin(phase)
+		local c = math.cos(phase)
+
+		target.RootJoint = CFrame.new(0, 0, math.abs(c) * 0.16) * CFrame.Angles(math.rad(14), 0, math.rad(s * 7))
+		target.Neck = CFrame.Angles(math.rad(-12), 0, math.rad(-s * 5))
+		target.RightShoulder = CFrame.Angles(0, math.rad(-10), math.rad(-s * 62))
+		target.LeftShoulder = CFrame.Angles(0, math.rad(10), math.rad(-s * 62))
+		target.RightHip = CFrame.Angles(0, 0, math.rad(s * 68))
+		target.LeftHip = CFrame.Angles(0, 0, math.rad(s * 68))
+
+	elseif state == "Climb" then
+		local climbDir = math.abs(speed) > 0.2 and (speed > 0 and 1 or -1) or 0
+		phase = phase + dt * 9.5 * climbDir
+		local s = math.sin(phase)
+		local c = math.cos(phase)
+
+		target.RootJoint = CFrame.new(s * 0.06, 0, 0) * CFrame.Angles(math.rad(-8), math.rad(s * 6), 0)
+		target.Neck = CFrame.Angles(math.rad(18), 0, 0)
+		target.RightShoulder = CFrame.Angles(0, math.rad(-15), math.rad(125 + s * 42))
+		target.LeftShoulder = CFrame.Angles(0, math.rad(15), math.rad(-125 + s * 42))
+		target.RightHip = CFrame.Angles(0, 0, math.rad(25 - s * 45))
+		target.LeftHip = CFrame.Angles(0, 0, math.rad(-25 - s * 45))
+
+	elseif state == "Swim" then
+		local isMoving = speed > 1
+		local freq = isMoving and 7.5 or 3.0
+		phase = phase + dt * freq
+		local s = math.sin(phase)
+		local c = math.cos(phase)
+
+		if isMoving then
+			target.RootJoint = CFrame.new(0, 0, c * 0.1) * CFrame.Angles(math.rad(68), math.rad(s * 8), 0)
+			target.Neck = CFrame.Angles(math.rad(-52), 0, 0)
+			target.RightShoulder = CFrame.Angles(math.rad(25), math.rad(-20), math.rad(135 + s * 55))
+			target.LeftShoulder = CFrame.Angles(math.rad(25), math.rad(20), math.rad(-135 + s * 55))
+			target.RightHip = CFrame.Angles(0, 0, math.rad(s * 34))
+			target.LeftHip = CFrame.Angles(0, 0, math.rad(s * 34))
+		else
+			-- Treading water
+			target.RootJoint = CFrame.new(0, 0, s * 0.14) * CFrame.Angles(math.rad(12), 0, 0)
+			target.Neck = CFrame.Angles(math.rad(-10), 0, 0)
+			target.RightShoulder = CFrame.Angles(math.rad(15), 0, math.rad(35 + c * 22))
+			target.LeftShoulder = CFrame.Angles(math.rad(15), 0, math.rad(-35 - c * 22))
+			target.RightHip = CFrame.Angles(0, 0, math.rad(s * 24))
+			target.LeftHip = CFrame.Angles(0, 0, math.rad(s * 24))
+		end
+
+	elseif state == "Jump" or state == "Fall" then
+		target.RootJoint = CFrame.Angles(math.rad(-6), 0, 0)
+		target.RightShoulder = CFrame.Angles(0, 0, math.rad(145))
+		target.LeftShoulder = CFrame.Angles(0, 0, math.rad(-145))
+		target.RightHip = CFrame.Angles(0, 0, math.rad(22))
+		target.LeftHip = CFrame.Angles(0, 0, math.rad(-14))
+	end
+
+	for name, motor in pairs(joints) do
+		currentOffsets[name] = lerpCF(currentOffsets[name], target[name], dt * blendSpeed)
+		motor.C0 = baseC0[name] * currentOffsets[name]
+	end
+end)
+]]></ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>
